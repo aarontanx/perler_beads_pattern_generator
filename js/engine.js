@@ -159,6 +159,10 @@ function drawBaseRulers(gctx, gridW, gridH) {
 
 function generatePattern() {
     if (!croppedImageData) return;
+    downloadBtn.disabled = false;
+    optimizeBtn.disabled = false;
+    const pdfBtn = document.getElementById('pdfExportBtn');
+    if (pdfBtn) pdfBtn.disabled = false;
 
     const gridW = parseInt(gridWidthInput.value), gridH = parseInt(gridHeightInput.value);
     const opts = getPipelineOptions();

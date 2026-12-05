@@ -34,6 +34,7 @@ function isEraseGesture(e) {
 
 function setupPointerEditing(canvasEl) {
     let painting = false;
+    let lastCellKey = null;
 
     canvasEl.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -46,6 +47,7 @@ function setupPointerEditing(canvasEl) {
         e.preventDefault();
         canvasEl.setPointerCapture(e.pointerId);
         painting = true;
+        lastCellKey = `${cell.gx},${cell.gy}`;
 
         // Snapshot BEFORE the stroke so undo restores the prior state
         if (typeof undoSnapshot === 'function') undoSnapshot();
@@ -55,6 +57,7 @@ function setupPointerEditing(canvasEl) {
             // Long-press on touch/pen = erase
             longPressTimer = setTimeout(() => {
                 painting = false;
+                lastCellKey = null;
                 applyCell(`${cell.gx},${cell.gy}`, true);
                 generatePattern();
                 if (navigator.vibrate) navigator.vibrate(30);
@@ -69,11 +72,14 @@ function setupPointerEditing(canvasEl) {
         clearTimeout(longPressTimer);
         const cell = cellFromEvent(e, canvasEl);
         if (!cell) return;
-        applyCell(`${cell.gx},${cell.gy}`, isEraseGesture(e));
+        const key = `${cell.gx},${cell.gy}`;
+        if (key === lastCellKey) return;
+        lastCellKey = key;
+        applyCell(key, isEraseGesture(e));
         generatePattern();
     });
 
-    const stop = () => { painting = false; clearTimeout(longPressTimer); };
+    const stop = () => { painting = false; lastCellKey = null; clearTimeout(longPressTimer); };
     canvasEl.addEventListener('pointerup', stop);
     canvasEl.addEventListener('pointercancel', stop);
 }

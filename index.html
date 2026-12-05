@@ -66,10 +66,18 @@
                     <label for="removeWhiteBg">Cut out white background</label>
                 </div>
                 <div id="thumbPreviewContainer" hidden>
-                    <div class="thumb-preview-wrapper"><img id="thumbPreview" alt="Source preview"></div>
+                    <div class="thumb-preview-wrapper" id="thumbPreviewWrapper">
+                        <img id="thumbPreview" alt="Source preview">
+                        <canvas id="cropOverlay" class="crop-overlay" style="display:none;"></canvas>
+                    </div>
                     <div class="flip-toggle-group">
                         <button type="button" id="flipHorizontalBtn" class="flip-btn" aria-pressed="false" title="Mirror left-to-right">⇋ Flip H</button>
                         <button type="button" id="flipVerticalBtn" class="flip-btn" aria-pressed="false" title="Mirror top-to-bottom"><span style="display:inline-block;transform:rotate(90deg)">⇋</span> Flip V</button>
+                    </div>
+                    <div class="crop-controls crop-btn-row">
+                        <button type="button" id="cropToggleBtn" class="btn-secondary btn-sm crop-toggle-btn" title="Drag on the preview to crop">✂ Crop</button>
+                        <button type="button" id="cropApplyBtn" class="btn-accent btn-sm" hidden>Apply Crop</button>
+                        <button type="button" id="cropResetBtn" class="btn-secondary btn-sm" hidden>Reset Crop</button>
                     </div>
                 </div>
             </section>
@@ -185,6 +193,7 @@
                 <div class="undo-redo-group">
                     <button type="button" id="undoBtn" class="icon-btn undo-btn" disabled title="Undo (Ctrl+Z)">↩ Undo</button>
                     <button type="button" id="redoBtn" class="icon-btn undo-btn" disabled title="Redo (Ctrl+Y / Ctrl+Shift+Z)">↪ Redo</button>
+                    <button type="button" id="clearEditsBtn" class="icon-btn undo-btn" title="Clear all manual paint/erase edits">Clear edits</button>
                 </div>
                 <div class="brush-preview-container">
                     <span id="brushSwatch" class="color-swatch" style="background-color:#000000"></span>
@@ -210,7 +219,7 @@
                     </select>
                 </div>
                 <button id="downloadBtn" class="btn-accent" disabled>⬇ Download PNG</button>
-                <button id="pdfExportBtn" class="btn-accent" style="margin-top:6px;">🖨️ Export PDF Blueprint</button>
+                <button id="pdfExportBtn" class="btn-accent" style="margin-top:6px;" disabled>🖨️ Export PDF Blueprint</button>
                 <div class="checkbox-group" style="margin-top:4px;">
                     <input type="checkbox" id="pdfMultiPageToggle">
                     <label for="pdfMultiPageToggle">Split into 52×52 pegboard pages</label>

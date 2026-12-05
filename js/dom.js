@@ -34,6 +34,8 @@ const fusedCtx = fusedCanvas.getContext('2d');
 
 let croppedImageData = null;
 let baseCropCanvas = null;
+let baseImageWidth = 30;
+let baseImageHeight = 30;
 let flipHorizontal = false;
 let flipVertical = false;
 let editorTool = 'paint';

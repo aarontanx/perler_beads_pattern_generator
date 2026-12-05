@@ -61,3 +61,14 @@ document.addEventListener('keydown', e => {
         }
     }
 });
+
+document.getElementById('clearEditsBtn')?.addEventListener('click', () => {
+    if (!userOverrides || Object.keys(userOverrides).length === 0) {
+        if (typeof showToast === 'function') showToast('No manual edits to clear');
+        return;
+    }
+    if (typeof undoSnapshot === 'function') undoSnapshot();
+    userOverrides = {};
+    if (typeof generatePattern === 'function' && croppedImageData) generatePattern();
+    if (typeof showToast === 'function') showToast('Manual edits cleared');
+});

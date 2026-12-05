@@ -71,6 +71,11 @@ imageUpload.addEventListener('change', (e) => {
             window._rawCropCanvas.getContext('2d').drawImage(tempCanvas, 0, 0);
             window._cropApplied = false;
             if (typeof invalidateBaseGridCache === 'function') invalidateBaseGridCache();
+            if (typeof _exitCropMode === 'function') _exitCropMode();
+            const cropApplyBtn = document.getElementById('cropApplyBtn');
+            const cropResetBtn = document.getElementById('cropResetBtn');
+            if (cropApplyBtn) cropApplyBtn.hidden = true;
+            if (cropResetBtn) cropResetBtn.hidden = true;
 
             if (autoCropInput.checked) {
                 const imgData = tempCanvas.getContext('2d').getImageData(0, 0, img.width, img.height);
@@ -95,11 +100,19 @@ imageUpload.addEventListener('change', (e) => {
             [baseImageWidth, baseImageHeight] = computeBaselineDims(baseCropCanvas.width, baseCropCanvas.height);
 
             userOverrides = {};
+            flipHorizontal = false;
+            flipVertical = false;
+            flipHorizontalBtn.classList.toggle('active', false);
+            flipVerticalBtn.classList.toggle('active', false);
+            flipHorizontalBtn.setAttribute('aria-pressed', 'false');
+            flipVerticalBtn.setAttribute('aria-pressed', 'false');
             scalePercentInput.value = 100;
             updateGridDimensionsFromScale();
             flipThumbPreview.src = baseCropCanvas.toDataURL();
             thumbPreviewContainer.hidden = false;
             downloadBtn.disabled = false;
+            const pdfBtn = document.getElementById('pdfExportBtn');
+            if (pdfBtn) pdfBtn.disabled = false;
             optimizeBtn.disabled = false;
             document.getElementById('emptyState').classList.add('hidden-empty');
             applyFlipState();
