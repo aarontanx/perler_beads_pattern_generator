@@ -16,7 +16,7 @@ function generateBeadTable(beadCounts) {
             `<td><button class="highlight-btn" data-code="${code}" title="Highlight ${code} on canvas" aria-label="Highlight ${code}" tabindex="-1">◎</button></td>` +
             `</tr>`;
     });
-    html += `</tbody><tfoot><tr><td colspan="3"><strong>Total</strong></td><td><strong>${total}</strong></td></tr></tfoot></table>`;
+    html += `</tbody><tfoot><tr><td colspan="2"><strong>Total</strong></td><td><strong>${total.toLocaleString()}</strong></td><td></td></tr></tfoot></table>`;
     container.innerHTML = html;
 
     container.querySelectorAll('.interactive-row').forEach(row => {

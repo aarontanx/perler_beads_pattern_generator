@@ -22,6 +22,7 @@ const _WRAP_ID     = 'thumbPreviewWrapper';
 function _getCropThumb()   { return document.getElementById(_THUMB_ID); }
 function _getCropOverlay() { return document.getElementById(_OVERLAY_ID); }
 function _getCropWrapper() { return document.getElementById(_WRAP_ID); }
+function _getFlipThumb()   { return typeof flipThumbPreview !== 'undefined' ? flipThumbPreview : document.getElementById('thumbPreview'); }
 
 /* Map a pointer event on the <img> to fractions [0..1] of the image rect */
 function _imgFrac(e) {
@@ -136,11 +137,11 @@ function _applyCrop() {
     // Update thumbnail preview
     const thumb = _getCropThumb();
     if (thumb) thumb.src = cropped.toDataURL();
-    const flip = document.getElementById('flipThumbPreview');
-    if (flip) flip.src = cropped.toDataURL();
+    if (typeof flipThumbPreview !== 'undefined' && flipThumbPreview) flipThumbPreview.src = cropped.toDataURL();
 
     scalePercentInput.value = 100;
     updateGridDimensionsFromScale();
+    if (typeof invalidateBaseGridCache === 'function') invalidateBaseGridCache();
     applyFlipState(); // updates croppedImageData and calls generatePattern()
 
     _exitCropMode();
@@ -158,60 +159,76 @@ function _resetCrop() {
 
     const thumb = _getCropThumb();
     if (thumb) thumb.src = window._rawCropCanvas.toDataURL();
-    const flip = document.getElementById('flipThumbPreview');
-    if (flip) flip.src = window._rawCropCanvas.toDataURL();
+    if (typeof flipThumbPreview !== 'undefined' && flipThumbPreview) flipThumbPreview.src = window._rawCropCanvas.toDataURL();
 
     scalePercentInput.value = 100;
     updateGridDimensionsFromScale();
+    if (typeof invalidateBaseGridCache === 'function') invalidateBaseGridCache();
     applyFlipState();
     document.getElementById(_BTN_RESET).hidden = true;
     if (typeof showToast === 'function') showToast('Crop reset to original image');
 }
 
-/* ── UI injection ────────────────────────────────────────────────────────── */
+/* ── UI injection / wiring ───────────────────────────────────────────────── */
 
 function _installCropUI() {
     const container = document.getElementById('thumbPreviewContainer');
-    if (!container || document.getElementById(_BTN_TOGGLE)) return; // already installed
-
-    // Ensure the thumb wrapper exists and is position:relative
+    if (!container) return;
     const img = document.getElementById(_THUMB_ID);
-    if (img) {
-        let wrapper = document.getElementById(_WRAP_ID);
-        if (!wrapper) {
-            wrapper = document.createElement('div');
+    if (!img) return;
+
+    // Ensure wrapper exists and is positioned for overlay.
+    let wrapper = document.getElementById(_WRAP_ID);
+    if (!wrapper) {
+        wrapper = img.closest('.thumb-preview-wrapper') || document.createElement('div');
+        if (!wrapper.id) {
             wrapper.id = _WRAP_ID;
             wrapper.className = 'thumb-preview-wrapper';
             img.parentNode.insertBefore(wrapper, img);
             wrapper.appendChild(img);
         }
-        wrapper.style.position = 'relative';
+    }
+    wrapper.style.position = 'relative';
 
-        // Canvas overlay for drawing the selection rectangle
-        const ov = document.createElement('canvas');
+    // Ensure overlay exists.
+    let ov = document.getElementById(_OVERLAY_ID);
+    if (!ov) {
+        ov = document.createElement('canvas');
         ov.id = _OVERLAY_ID;
-        ov.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;display:none;z-index:10;';
         wrapper.appendChild(ov);
     }
+    ov.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;display:none;z-index:10;';
 
-    // Crop button row
-    const flipGroup = container.querySelector('.flip-toggle-group');
-    const btnRow = document.createElement('div');
-    btnRow.className = 'crop-btn-row';
-    btnRow.innerHTML =
-        `<button type="button" id="${_BTN_TOGGLE}" class="btn-secondary btn-sm crop-toggle-btn" title="Manually crop the source image">✂️ Crop</button>` +
-        `<button type="button" id="${_BTN_APPLY}"  class="btn-accent btn-sm" hidden>✓ Apply</button>` +
-        `<button type="button" id="${_BTN_RESET}"  class="btn-secondary btn-sm" hidden>↺ Reset crop</button>`;
-    container.insertBefore(btnRow, flipGroup || null);
+    // Ensure buttons exist (HTML may already provide them).
+    if (!document.getElementById(_BTN_TOGGLE)) {
+        const flipGroup = container.querySelector('.flip-toggle-group');
+        const btnRow = document.createElement('div');
+        btnRow.className = 'crop-controls crop-btn-row';
+        btnRow.innerHTML =
+            `<button type="button" id="${_BTN_TOGGLE}" class="btn-secondary btn-sm crop-toggle-btn" title="Manually crop the source image">✂ Crop</button>` +
+            `<button type="button" id="${_BTN_APPLY}"  class="btn-accent btn-sm" hidden>Apply Crop</button>` +
+            `<button type="button" id="${_BTN_RESET}"  class="btn-secondary btn-sm" hidden>Reset Crop</button>`;
+        container.insertBefore(btnRow, flipGroup ? flipGroup.nextSibling : null);
+    }
 
-    document.getElementById(_BTN_TOGGLE).addEventListener('click', () => {
-        _cropActive ? _exitCropMode() : _enterCropMode();
-    });
-    document.getElementById(_BTN_APPLY).addEventListener('click', _applyCrop);
-    document.getElementById(_BTN_RESET).addEventListener('click', _resetCrop);
+    // Idempotent listener wiring.
+    const toggleBtn = document.getElementById(_BTN_TOGGLE);
+    const applyBtn = document.getElementById(_BTN_APPLY);
+    const resetBtn = document.getElementById(_BTN_RESET);
+    if (toggleBtn && !toggleBtn._cropWired) {
+        toggleBtn.addEventListener('click', () => { _cropActive ? _exitCropMode() : _enterCropMode(); });
+        toggleBtn._cropWired = true;
+    }
+    if (applyBtn && !applyBtn._cropWired) {
+        applyBtn.addEventListener('click', _applyCrop);
+        applyBtn._cropWired = true;
+    }
+    if (resetBtn && !resetBtn._cropWired) {
+        resetBtn.addEventListener('click', _resetCrop);
+        resetBtn._cropWired = true;
+    }
 
-    // Pointer listeners on the thumbnail image
-    if (img) {
+    if (!img._cropWired) {
         img.addEventListener('pointerdown', e => {
             if (!_cropActive) return;
             e.preventDefault();
@@ -219,8 +236,8 @@ function _installCropUI() {
             _cropStart = _imgFrac(e);
             _cropEnd   = _cropStart;
             _drawCropSelection();
-            const ov = _getCropOverlay();
-            if (ov) ov.style.display = '';
+            const ov2 = _getCropOverlay();
+            if (ov2) ov2.style.display = '';
         });
         img.addEventListener('pointermove', e => {
             if (!_cropDragging || !_cropActive) return;
@@ -236,6 +253,7 @@ function _installCropUI() {
             const dy = Math.abs(_cropEnd.fy - _cropStart.fy);
             document.getElementById(_BTN_APPLY).hidden = (dx < 0.02 || dy < 0.02);
         });
+        img._cropWired = true;
     }
 }
 
@@ -244,3 +262,6 @@ new MutationObserver(() => {
     const c = document.getElementById('thumbPreviewContainer');
     if (c && !c.hidden) _installCropUI();
 }).observe(document.body, { attributes: true, subtree: true, attributeFilter: ['hidden'] });
+
+// Also wire immediately in case the container is already visible.
+_installCropUI();

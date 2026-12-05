@@ -1,5 +1,6 @@
 // Geometry (scale/width/height + step buttons), flips, view tabs, zoom
 function updateGridDimensionsFromScale() {
+    if (!Number.isFinite(baseImageWidth) || !Number.isFinite(baseImageHeight)) return;
     const scale = parseFloat(scalePercentInput.value) / 100;
     gridWidthInput.value = Math.max(5, Math.min(200, Math.round(baseImageWidth * scale)));
     gridHeightInput.value = Math.max(5, Math.min(200, Math.round(baseImageHeight * scale)));

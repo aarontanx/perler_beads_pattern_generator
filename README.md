@@ -42,7 +42,7 @@ in any browser, including from `file://`.
   to share or back up a project (overrides + all control settings + owned set).
 - **PDF export** — print-ready blueprint on a single A4 page (grid + shopping
   list), with an optional multi-page mode that splits huge patterns into
-  29×29 pegboard chunks.
+  52×52 pegboard chunks.
 - **Toast notifications** — non-blocking status for session and export actions.
 
 ## Project structure

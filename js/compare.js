@@ -11,12 +11,13 @@ function toggleCompare() {
     const canvasStage = document.getElementById('canvasStage');
 
     if (compareActive) {
-        if (!croppedImageData) { compareActive = false; return; }
+        if (!croppedImageData) { compareActive = false; showToast('Load an image first', 'error'); return; }
         btn.classList.add('active');
         btn.setAttribute('aria-pressed', 'true');
         canvasStage.classList.add('compare-mode');
         comparePanel.hidden = false;
         renderCompareSource();
+        if (typeof applyZoom === 'function') applyZoom();
     } else {
         btn.classList.remove('active');
         btn.setAttribute('aria-pressed', 'false');

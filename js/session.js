@@ -45,13 +45,25 @@ function applySessionState(state) {
     if (state.outlineStrength) { outlineStrengthInput.value = state.outlineStrength; outlineStrengthValue.innerText = state.outlineStrength; }
     if (state.quality) { qualitySlider.value = state.quality; qualityValue.textContent = qualityLabel(parseInt(state.quality)); }
     if (state.processingMode) processingModeSelect.value = state.processingMode;
-    if (state.overrides) userOverrides = { ...state.overrides };
+    if (typeof state.flipH === 'boolean') flipHorizontal = state.flipH;
+    if (typeof state.flipV === 'boolean') flipVertical = state.flipV;
+    if (typeof flipHorizontalBtn !== 'undefined') {
+        flipHorizontalBtn.classList.toggle('active', flipHorizontal);
+        flipHorizontalBtn.setAttribute('aria-pressed', String(flipHorizontal));
+    }
+    if (typeof flipVerticalBtn !== 'undefined') {
+        flipVerticalBtn.classList.toggle('active', flipVertical);
+        flipVerticalBtn.setAttribute('aria-pressed', String(flipVertical));
+    }
+    if (state.overrides && typeof state.overrides === 'object') userOverrides = { ...state.overrides };
     if (state.activeBrush) activeBrushColor = state.activeBrush;
     if (Array.isArray(state.ownedColors)) {
         ownedColorCodes = new Set(state.ownedColors);
-        renderOwnedColorsUI();
+    } else {
+        ownedColorCodes = new Set();
     }
     initPaletteData();
+    if (typeof renderOwnedColorsUI === 'function') renderOwnedColorsUI();
 }
 
 // Auto-save hook — called from generatePattern() tail
@@ -77,7 +89,11 @@ function importSession(file) {
         try {
             const state = JSON.parse(e.target.result);
             applySessionState(state);
-            if (croppedImageData) generatePattern();
+            if (typeof baseCropCanvas !== 'undefined' && baseCropCanvas) {
+                applyFlipState(); // rebuilds croppedImageData and regenerates
+            } else if (typeof croppedImageData !== 'undefined' && croppedImageData) {
+                generatePattern();
+            }
             showToast('Session loaded ✓');
         } catch {
             showToast('Could not parse session file', 'error');

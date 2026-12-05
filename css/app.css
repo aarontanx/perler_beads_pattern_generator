@@ -565,6 +565,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent-color); height: 32
 .thumb-preview-wrapper.crop-mode img {
     outline: 2px dashed var(--accent-color);
     outline-offset: 2px;
+    touch-action: none;
+    user-select: none;
 }
 /* Overlay canvas sits on top of the thumbnail */
 #cropOverlay {
