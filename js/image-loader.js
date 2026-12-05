@@ -14,9 +14,17 @@ function removeWhiteBackground(canvas) {
     const visited = new Uint8Array(w * h);
     const queue = [];
 
+    // "Whiteish" includes the near-white / light-neutral fringe that JPEG
+    // compression leaves around a sprite.  It is still border-connected only,
+    // so pale colors inside the artwork are preserved.
     const isWhiteish = i => {
         const idx = i * 4;
-        return d[idx + 3] < 30 || (d[idx] > 235 && d[idx + 1] > 235 && d[idx + 2] > 235);
+        if (d[idx + 3] < 30) return true;
+        const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        // Light and near-neutral only: this catches JPEG halos and off-white
+        // page backgrounds without eating pale cream/yellow artwork.
+        return max > 207 && min > 190 && (max - min) <= 32;
     };
 
     for (let x = 0; x < w; x++) { queue.push(x); queue.push((h - 1) * w + x); }

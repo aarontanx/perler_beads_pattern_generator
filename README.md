@@ -10,12 +10,20 @@ in any browser, including from `file://`.
 
 ## Highlights
 
-- **Auto-optimize engine** (`js/optimizer.js`) — searches grid sizes × color
-  cluster counts around the 100% baseline and picks the smallest bead output
-  whose fidelity (mean + 90th-percentile ΔE2000 vs a full-fidelity reference
-  pattern) stays inside your quality tolerance. One slider: Smallest ↔ Best.
+- **Auto-optimize engine** (`js/optimizer.js`) — searches grid sizes around the
+  100% baseline and picks the smallest bead output whose fidelity (mean +
+  90th-percentile ΔE2000 vs a full-fidelity reference pattern) stays inside
+  your quality tolerance. One slider: Smallest ↔ Best.
 - **Compression passes** — k-means++ clustering in CIE Lab, plus merging of
   near-identical bead colors (ΔE < 2) to cut the shopping list invisibly.
+- **Edge-aware H7 outline** — dark cells only snap to H7 black when they sit
+  on a real silhouette or detail edge, so flat dark colours (navy, brown,
+  charcoal) keep their hue instead of being flattened to grey.
+- **Linear-light photo sampling** — photo mode averages cells in linear light,
+  so downscaled photos keep their midtones instead of going muddy.
+- **Optional gradient dithering** — ordered dithering between beads the
+  pattern already uses, for smoother photos without adding new colors to the
+  shopping list.
 - **White-background cutout** — border-connected flood fill, so white sprite
   bodies (bunnies…) survive while the page background disappears.
 - **Feature-safe despeckle** — isolated cells are only smoothed when the swap
@@ -58,15 +66,15 @@ perler_beads_pattern_generator/
     ├── color-math.js       # hexToRgb / rgbToXyz / xyzToLab / deltaE2000
     ├── dom.js              # DOM handles + shared state
     ├── palette-ui.js       # Palette state, quick-swap grid, brush, tool toggle
-    ├── matching.js         # Color matching (CIEDE2000 + Redmean), neutral bias, H7 outline snap
+    ├── matching.js         # Color matching (CIEDE2000 + Redmean), neutral bias
     ├── bead-table.js       # Bead quantity table (click row = pick brush, flash color)
     ├── drawer.js           # Mobile drawer open/close
     ├── image-loader.js     # Upload/drop, white-bg cutout, auto-crop, adaptive baseline, flips
     ├── crop-tool.js        # Manual drag-rectangle crop on the source thumbnail
     ├── quantizer.js        # Deterministic k-means++ in CIE Lab
-    ├── grid-sampling.js    # Despeckle + merge-similar + per-cell grid sampling
-    ├── engine.js           # generatePattern() pipeline + canvas rendering
-    ├── optimizer.js        # Quality-guided size/color search
+    ├── grid-sampling.js    # Despeckle + merge-similar + linear-light grid sampling
+    ├── engine.js           # generatePattern() pipeline, edge-aware outline, dithering, rendering
+    ├── optimizer.js        # Quality-guided grid-size search
     ├── editor.js           # Pointer/touch/keyboard pixel editor
     ├── undo.js             # Undo/Redo snapshot stack for overrides
     ├── owned-colors.js     # Owned-code filter + modal grid
@@ -89,7 +97,8 @@ perler_beads_pattern_generator/
 3. **Size & Optimize** — set scale/width/height manually (± buttons work) or
    press **Auto-optimize size** after choosing a quality target.
 4. **Colors** — palette range, matching algorithm, clustering, despeckle,
-   color merging. Open **Owned Colors** to restrict matching to beads you have.
+   color merging, and optional gradient dithering. Open **Owned Colors** to
+   restrict matching to beads you have.
 5. **Black Outline** — snap dark edges to H7 black with adjustable strength.
 6. **Pixel Editor** — paint with any palette color; erase via tool, right-click
    or long-press. Keyboard: focus the canvas, arrows to move, Enter paints,

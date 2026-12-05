@@ -12,6 +12,7 @@ quantizeColorCountInput.addEventListener('input', () => {
 });
 despeckleInput.addEventListener('change', generatePattern);
 mergeColorsInput.addEventListener('change', generatePattern);
+ditherGradientsInput.addEventListener('change', generatePattern);
 h7OutlineInput.addEventListener('change', generatePattern);
 outlineStrengthInput.addEventListener('input', () => {
     outlineStrengthValue.innerText = outlineStrengthInput.value;

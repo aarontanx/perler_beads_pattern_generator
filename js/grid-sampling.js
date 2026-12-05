@@ -70,8 +70,20 @@ function mergeSimilarColors(matchedGrid, threshold = 2.0, lockedGrid = null) {
     });
 }
 
+/* sRGB <-> linear-light conversion for area averaging.  Averaging gamma-
+   encoded sRGB darkens downscaled photos (a 50/50 black/white cell becomes
+   127 instead of 188); averaging light in linear space keeps midtones true. */
+function srgbToLinear(v) {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function linearToSrgb(v) {
+    const c = v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+    return Math.max(0, Math.min(255, c * 255));
+}
+
 /* ACCURATE GRID SAMPLING — reads every source pixel per cell.
-   Pixel mode: dominant color. Photo mode: area-weighted average. */
+   Pixel mode: dominant color. Photo mode: linear-light area average. */
 function sampleGridCells(sourceCanvas, gridW, gridH, isPixelMode) {
     const srcW = sourceCanvas.width, srcH = sourceCanvas.height;
     const srcData = sourceCanvas.getContext('2d').getImageData(0, 0, srcW, srcH).data;
@@ -102,7 +114,7 @@ function sampleGridCells(sourceCanvas, gridW, gridH, isPixelMode) {
                         if (!bucket) { bucket = { count: 0, r: 0, g: 0, b: 0 }; modeBuckets.set(key, bucket); }
                         bucket.count++; bucket.r += r; bucket.g += g; bucket.b += b;
                     } else {
-                        sumR += r; sumG += g; sumB += b;
+                        sumR += srgbToLinear(r); sumG += srgbToLinear(g); sumB += srgbToLinear(b);
                     }
                 }
             }
@@ -118,9 +130,9 @@ function sampleGridCells(sourceCanvas, gridW, gridH, isPixelMode) {
                 out[outIdx + 1] = best.g / best.count;
                 out[outIdx + 2] = best.b / best.count;
             } else {
-                out[outIdx] = sumR / opaqueCount;
-                out[outIdx + 1] = sumG / opaqueCount;
-                out[outIdx + 2] = sumB / opaqueCount;
+                out[outIdx] = linearToSrgb(sumR / opaqueCount);
+                out[outIdx + 1] = linearToSrgb(sumG / opaqueCount);
+                out[outIdx + 2] = linearToSrgb(sumB / opaqueCount);
             }
         }
     }

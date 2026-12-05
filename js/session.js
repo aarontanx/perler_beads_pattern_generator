@@ -15,6 +15,7 @@ function gatherSessionState() {
         quantizeK: quantizeColorCountInput.value,
         despeckle: despeckleInput.checked,
         mergeColors: mergeColorsInput.checked,
+        dither: ditherGradientsInput.checked,
         h7Outline: h7OutlineInput.checked,
         outlineStrength: outlineStrengthInput.value,
         quality: qualitySlider.value,
@@ -41,6 +42,7 @@ function applySessionState(state) {
     if (state.quantizeK) { quantizeColorCountInput.value = state.quantizeK; quantizeCountValue.innerText = state.quantizeK; }
     if (state.despeckle != null) despeckleInput.checked = state.despeckle;
     if (state.mergeColors != null) mergeColorsInput.checked = state.mergeColors;
+    if (state.dither != null && typeof ditherGradientsInput !== 'undefined') ditherGradientsInput.checked = state.dither;
     if (state.h7Outline != null) h7OutlineInput.checked = state.h7Outline;
     if (state.outlineStrength) { outlineStrengthInput.value = state.outlineStrength; outlineStrengthValue.innerText = state.outlineStrength; }
     if (state.quality) { qualitySlider.value = state.quality; qualityValue.textContent = qualityLabel(parseInt(state.quality)); }
