@@ -19,15 +19,49 @@ function buildFlippedCanvas(source, fh, fv) {
     return c;
 }
 
-function applyFlipState() {
+function remapOverridesForFlip(overrides, gridW, gridH, flipH, flipV) {
+    if (!flipH && !flipV) return { ...overrides };
+    const remapped = {};
+    Object.entries(overrides).forEach(([key, code]) => {
+        const [x, y] = key.split(',').map(Number);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const nx = flipH ? (gridW - 1 - x) : x;
+        const ny = flipV ? (gridH - 1 - y) : y;
+        remapped[`${nx},${ny}`] = code;
+    });
+    return remapped;
+}
+
+function applyFlipState(opts = {}) {
     if (!baseCropCanvas) return;
     croppedImageData = buildFlippedCanvas(baseCropCanvas, flipHorizontal, flipVertical);
     flipThumbPreview.style.transform = `scale(${flipHorizontal ? -1 : 1}, ${flipVertical ? -1 : 1})`;
+    if (opts.remapOverrides && Object.keys(userOverrides).length > 0) {
+        const gridW = parseInt(gridWidthInput.value);
+        const gridH = parseInt(gridHeightInput.value);
+        if (gridW > 0 && gridH > 0) {
+            userOverrides = remapOverridesForFlip(userOverrides, gridW, gridH, !!opts.flipH, !!opts.flipV);
+        }
+    }
+    // Flip changes the sampled source image but not the option key, so the
+    // base-grid cache must be dropped or generatePattern() would reuse the
+    // unflipped grid.
+    if (typeof invalidateBaseGridCache === 'function') invalidateBaseGridCache();
     generatePattern();
 }
 
-flipHorizontalBtn.addEventListener('click', () => { flipHorizontal = !flipHorizontal; flipHorizontalBtn.classList.toggle('active', flipHorizontal); flipHorizontalBtn.setAttribute('aria-pressed', flipHorizontal); applyFlipState(); });
-flipVerticalBtn.addEventListener('click', () => { flipVertical = !flipVertical; flipVerticalBtn.classList.toggle('active', flipVertical); flipVerticalBtn.setAttribute('aria-pressed', flipVertical); applyFlipState(); });
+flipHorizontalBtn.addEventListener('click', () => {
+    flipHorizontal = !flipHorizontal;
+    flipHorizontalBtn.classList.toggle('active', flipHorizontal);
+    flipHorizontalBtn.setAttribute('aria-pressed', String(flipHorizontal));
+    applyFlipState({ remapOverrides: true, flipH: true, flipV: false });
+});
+flipVerticalBtn.addEventListener('click', () => {
+    flipVertical = !flipVertical;
+    flipVerticalBtn.classList.toggle('active', flipVertical);
+    flipVerticalBtn.setAttribute('aria-pressed', String(flipVertical));
+    applyFlipState({ remapOverrides: true, flipH: false, flipV: true });
+});
 
 // Step buttons for geometry inputs
 document.querySelectorAll('.geo-step-btn').forEach(button => {
