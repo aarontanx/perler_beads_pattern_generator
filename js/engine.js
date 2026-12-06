@@ -11,11 +11,118 @@ function getPipelineOptions() {
         quantizeK: parseInt(quantizeColorCountInput.value),
         despeckle: despeckleInput.checked,
         mergeColors: mergeColorsInput.checked,
+        dither: ditherGradientsInput.checked,
         h7Outline: h7OutlineInput.checked,
         outlineStrength: parseFloat(outlineStrengthInput.value),
         isPixelMode: processingModeSelect.value === 'pixel',
         palette: paletteSelectInput.value
     };
+}
+
+/* Dark-edge detection for the optional H7 outline.
+   A cell is an outline candidate only when it is both dark and locally
+   high-contrast.  Flat dark regions (navy, brown, charcoal) therefore keep
+   their real bead color — only actual silhouette/detail edges go black. */
+const OUTLINE_MAX_LUMA = 80;
+const OUTLINE_EDGE_MAX = 160; // threshold at strength 0 (nothing snaps)
+const OUTLINE_EDGE_MIN = 60; // threshold at strength 100 (most edges snap)
+
+function buildLumaAlpha(imgData, cellCount) {
+    const luma = new Float32Array(cellCount);
+    const alpha = new Float32Array(cellCount);
+    for (let i = 0; i < cellCount; i++) {
+        const idx = i * 4;
+        alpha[i] = imgData[idx + 3];
+        luma[i] = 0.2126 * imgData[idx] + 0.7152 * imgData[idx + 1] + 0.0722 * imgData[idx + 2];
+    }
+    return { luma, alpha };
+}
+
+const BAYER_8 = [
+    0, 32, 8, 40, 2, 34, 10, 42,
+    48, 16, 56, 24, 50, 18, 58, 26,
+    12, 44, 4, 36, 14, 46, 6, 38,
+    60, 28, 52, 20, 62, 30, 54, 22,
+    3, 35, 11, 43, 1, 33, 9, 41,
+    51, 19, 59, 27, 49, 17, 57, 25,
+    15, 47, 7, 39, 13, 45, 5, 37,
+    63, 31, 55, 23, 61, 29, 53, 21
+].map(v => (v + 0.5) / 64);
+
+/* Optional ordered dithering between bead colors the pattern already uses.
+   This softens gradients without adding new bead codes to the shopping list.
+   Only mixes two colours when they are perceptually close, so it never turns
+   a flat region into confetti. */
+function applyOrderedDither(grid, imgData, gridW, gridH, lockedGrid) {
+    const used = [];
+    const seen = new Set();
+    for (const c of grid) {
+        if (c && !seen.has(c.code)) { seen.add(c.code); used.push(c); }
+    }
+    if (used.length < 2) return grid;
+
+    const out = grid.slice();
+    const MAX_MIX_DE = 20;
+    for (let y = 0; y < gridH; y++) {
+        for (let x = 0; x < gridW; x++) {
+            const i = y * gridW + x;
+            if (!grid[i] || lockedGrid[i]) continue;
+            const idx = i * 4;
+            if (imgData[idx + 3] < 30) continue;
+
+            const target = rgbToLab(imgData[idx], imgData[idx + 1], imgData[idx + 2]);
+            let c1 = null, c2 = null, d1 = Infinity, d2 = Infinity;
+            for (const c of used) {
+                const d = deltaE2000(target, c.lab);
+                if (d < d1) { d2 = d1; c2 = c1; d1 = d; c1 = c; }
+                else if (d < d2) { d2 = d; c2 = c; }
+            }
+            if (!c1 || !c2) continue;
+            if (deltaE2000(c1.lab, c2.lab) > MAX_MIX_DE) continue;
+
+            // Project the target onto the c1→c2 segment to get the mix fraction.
+            const vx = c2.lab.l - c1.lab.l, vy = c2.lab.a - c1.lab.a, vz = c2.lab.b - c1.lab.b;
+            const wx = target.l - c1.lab.l, wy = target.a - c1.lab.a, wz = target.b - c1.lab.b;
+            const den = vx * vx + vy * vy + vz * vz;
+            let f = den ? (vx * wx + vy * wy + vz * wz) / den : 0;
+            f = Math.max(0, Math.min(1, f));
+
+            // Only dither when the blended average is actually closer to the
+            // source than the single nearest bead.  Without this guard a flat
+            // navy cell can be "improved" into navy + pale-blue confetti.
+            const projected = {
+                l: c1.lab.l + f * vx,
+                a: c1.lab.a + f * vy,
+                b: c1.lab.b + f * vz
+            };
+            if (deltaE2000(target, projected) >= d1 - 0.5) continue;
+
+            if (f > BAYER_8[(y & 7) * 8 + (x & 7)]) out[i] = c2;
+        }
+    }
+    return out;
+}
+
+function darkEdgeContrast(luma, alpha, x, y, gridW, gridH) {
+    const i = y * gridW + x;
+    const l = luma[i];
+    let max = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= gridW || ny >= gridH) continue;
+            const ni = ny * gridW + nx;
+            // A dark cell touching transparency is a silhouette edge.
+            if (alpha[ni] < 30) { max = 255; continue; }
+            // Only count a darker cell next to a *lighter* neighbour: that is a
+            // real dark edge, not a dark-on-dark transition that should stay
+            // its natural color.
+            const d = luma[ni] - l;
+            if (d > max) max = d;
+        }
+    }
+    return max;
 }
 
 /* Returns { grid, beadCounts } — grid = array of palette colors (or null). */
@@ -24,6 +131,14 @@ function computeGrid(imgData, gridW, gridH, opts) {
     const matchedGrid = new Array(cellCount).fill(null);
     const lockedGrid = new Array(cellCount).fill(false);
     const quantizeQueue = [];
+
+    const outlineEnabled = opts.h7Outline && opts.outlineStrength > 0;
+    const { luma, alpha } = outlineEnabled ? buildLumaAlpha(imgData, cellCount) : { luma: null, alpha: null };
+    const outlineColor = outlineEnabled
+        ? ((typeof getActivePalette === 'function' ? getActivePalette() : paletteData).find(c => c.code === 'H7') || null)
+        : null;
+    const strength = Math.max(0, Math.min(100, opts.outlineStrength ?? 60)) / 100;
+    const edgeThreshold = OUTLINE_EDGE_MAX - (OUTLINE_EDGE_MAX - OUTLINE_EDGE_MIN) * strength;
 
     for (let y = 0; y < gridH; y++) {
         for (let x = 0; x < gridW; x++) {
@@ -39,16 +154,18 @@ function computeGrid(imgData, gridW, gridH, opts) {
             }
 
             const r = imgData[idx], g = imgData[idx + 1], b = imgData[idx + 2];
-            // Dark pixels are outline candidates under H7 snap mode
-            const restrictToGrey = opts.h7Outline && isProtectedBlack(r, g, b);
 
-            if (restrictToGrey || isProtectedBlack(r, g, b)) {
-                matchedGrid[i] = findClosestColor(r, g, b, opts, true);
+            if (outlineColor && luma[i] < OUTLINE_MAX_LUMA &&
+                darkEdgeContrast(luma, alpha, x, y, gridW, gridH) >= edgeThreshold) {
+                matchedGrid[i] = outlineColor;
                 lockedGrid[i] = true;
-            } else if (opts.smartQuantize) {
+                continue;
+            }
+
+            if (opts.smartQuantize) {
                 quantizeQueue.push({ i, r, g, b, lab: rgbToLab(r, g, b) });
             } else {
-                matchedGrid[i] = findClosestColor(r, g, b, opts, false);
+                matchedGrid[i] = findClosestColor(r, g, b, opts);
             }
         }
     }
@@ -69,7 +186,7 @@ function computeGrid(imgData, gridW, gridH, opts) {
             uniqueColorMap.forEach((color, key) => { keyToClusterIdx[key] = nextIdx++; });
             assignments = quantizeQueue.map(p => keyToClusterIdx[((p.r >> 2) << 12) | ((p.g >> 2) << 6) | (p.b >> 2)]);
             uniqueColorMap.forEach((color, key) => {
-                clusterColorCache[keyToClusterIdx[key]] = findClosestColor(color.r, color.g, color.b, opts, false);
+                clusterColorCache[keyToClusterIdx[key]] = findClosestColor(color.r, color.g, color.b, opts);
             });
         } else {
             const result = kMeansLab(quantizeQueue.map(p => p.lab), opts.quantizeK);
@@ -83,7 +200,7 @@ function computeGrid(imgData, gridW, gridH, opts) {
             });
             Object.keys(clusterSums).forEach(clusterIdx => {
                 const s = clusterSums[clusterIdx];
-                clusterColorCache[clusterIdx] = findClosestColor(s.r / s.count, s.g / s.count, s.b / s.count, opts, false);
+                clusterColorCache[clusterIdx] = findClosestColor(s.r / s.count, s.g / s.count, s.b / s.count, opts);
             });
         }
 
@@ -95,6 +212,7 @@ function computeGrid(imgData, gridW, gridH, opts) {
     let finalGrid = matchedGrid;
     if (opts.mergeColors) finalGrid = mergeSimilarColors(finalGrid, 2.0, lockedGrid);
     if (opts.despeckle) finalGrid = despeckleGrid(finalGrid, gridW, gridH, lockedGrid);
+    if (opts.dither && !opts.isPixelMode) finalGrid = applyOrderedDither(finalGrid, imgData, gridW, gridH, lockedGrid);
 
     const beadCounts = {};
     finalGrid.forEach(c => {

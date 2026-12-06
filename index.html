@@ -117,7 +117,7 @@
                     <input type="range" id="qualitySlider" min="0" max="100" value="65">
                     <div class="quality-scale"><small>Smallest</small><small>Best fidelity</small></div>
                     <button type="button" id="optimizeBtn" class="btn-accent" disabled>⚡ Auto-optimize size</button>
-                    <p class="hint">Searches grid sizes &amp; color counts to reach the smallest bead output within your quality tolerance.</p>
+                    <p class="hint">Searches grid sizes around the 100% baseline to reach the smallest bead output within your quality tolerance.</p>
                     <div id="optimizeStats" class="stats-box" hidden></div>
                 </div>
 
@@ -158,7 +158,7 @@
                 </div>
                 <div class="control-group" id="quantizeCountGroup">
                     <label for="quantizeColorCount">Max colors: <strong id="quantizeCountValue">24</strong></label>
-                    <input type="range" id="quantizeColorCount" min="4" max="32" value="24">
+                    <input type="range" id="quantizeColorCount" min="4" max="48" value="24">
                 </div>
                 <div class="checkbox-group">
                     <input type="checkbox" id="despeckle" checked>
@@ -167,6 +167,10 @@
                 <div class="checkbox-group">
                     <input type="checkbox" id="mergeColors" checked>
                     <label for="mergeColors">Merge near-identical bead colors</label>
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="ditherGradients">
+                    <label for="ditherGradients">Dither gradients (smoother photos)</label>
                 </div>
             </section>
 

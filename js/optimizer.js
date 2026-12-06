@@ -1,5 +1,5 @@
-// AUTO-OPTIMIZE — searches grid sizes & color counts for the smallest bead
-// output whose fidelity stays within the user's quality tolerance.
+// AUTO-OPTIMIZE — searches grid sizes for the smallest bead output whose
+// fidelity stays within the user's quality tolerance.
 //
 // Reference point = the 100% baseline pattern (baseImageWidth wide, aspect-
 // corrected). Candidates are always searched around that baseline — never
@@ -71,7 +71,8 @@ function runOptimizer() {
             // color budget, so it represents true full-fidelity output. Candidates
             // are judged against it; the reference itself never collapses.
             const refSample = sampleGridCells(croppedImageData, baseW, refH, opts.isPixelMode);
-            const ref = computeGrid(refSample, baseW, refH, { ...opts, mergeColors: false, quantizeK: 32 });
+            const refK = Math.max(32, opts.quantizeK);
+            const ref = computeGrid(refSample, baseW, refH, { ...opts, mergeColors: false, quantizeK: refK, dither: false });
 
             let best = null;
             const kCandidates = opts.smartQuantize ? [opts.quantizeK] : [null];
@@ -81,12 +82,15 @@ function runOptimizer() {
                 const imgData = sampleGridCells(croppedImageData, w, h, opts.isPixelMode);
 
                 for (const k of kCandidates) {
-                    const trialOpts = { ...opts };
+                    const trialOpts = { ...opts, dither: false };
                     if (k !== null) trialOpts.quantizeK = k;
                     const { grid, beadCounts } = computeGrid(imgData, w, h, trialOpts);
 
                     const { mean, p90 } = scoreVsRef(grid, w, h, ref.grid, baseW, refH);
-                    if (mean > maxDE || p90 > maxDE * 2) continue; // mean + localized-loss gate
+                    // The p90 gate is intentionally looser: it is there to catch
+                    // localized structural collapse, not ordinary colour
+                    // quantization against the higher-fidelity reference.
+                    if (mean > maxDE || p90 > maxDE * 3) continue;
 
                     const totalBeads = Object.values(beadCounts).reduce((a, b) => a + b.count, 0);
                     const distinctColors = Object.keys(beadCounts).length;
@@ -110,7 +114,7 @@ function runOptimizer() {
                 optimizeStats.innerHTML =
                     `<div>Grid: <strong>${best.w}×${best.h}</strong>${oldBeads ? ` <span class="stats-old">${oldBeads.toLocaleString()} beads</span>` : ''} → <strong>${fmt(best.totalBeads)} beads</strong></div>` +
                     `<div>Colors: ${oldColors ? `<span class="stats-old">${oldColors}</span> → ` : ''}<strong>${best.distinctColors}</strong></div>` +
-                    `<div>Deviation from 100% reference: <strong>ΔE ${best.mean.toFixed(1)}</strong> mean / ${best.p90.toFixed(1)} worst-10% (tolerance ≤ ${maxDE.toFixed(1)})</div>`;
+                    `<div>Deviation from 100% reference: <strong>ΔE ${best.mean.toFixed(1)}</strong> mean / ${best.p90.toFixed(1)} worst-10% (mean tolerance ≤ ${maxDE.toFixed(1)})</div>`;
             } else {
                 optimizeStats.hidden = false;
                 optimizeStats.innerHTML = '<div>No config met the quality target — try lowering the quality slider.</div>';

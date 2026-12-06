@@ -17,6 +17,7 @@ const quantizeCountValue = document.getElementById('quantizeCountValue');
 const quantizeCountGroup = document.getElementById('quantizeCountGroup');
 const despeckleInput = document.getElementById('despeckle');
 const mergeColorsInput = document.getElementById('mergeColors');
+const ditherGradientsInput = document.getElementById('ditherGradients');
 const h7OutlineInput = document.getElementById('h7Outline');
 const outlineStrengthInput = document.getElementById('outlineStrength');
 const outlineStrengthValue = document.getElementById('outlineStrengthValue');
