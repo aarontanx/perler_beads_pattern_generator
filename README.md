@@ -1,19 +1,17 @@
 # Perler Beads Pattern Generator
 
-Turn any image into a beadable pixel-grid pattern — then automatically shrink
-it to the smallest bead output that still looks right. Upload an image, hit
-**Auto-optimize size**, paint overrides directly on the canvas, and export a
-print-ready blueprint.
+Turn any image into a beadable pixel-grid pattern — then choose how much
+detail to keep. Upload an image, set the quality target, paint overrides
+directly on the canvas, and export a print-ready blueprint.
 
 Fully static — no build step, no dependencies, no server. Open `index.html`
 in any browser, including from `file://`.
 
 ## Highlights
 
-- **Auto-optimize engine** (`js/optimizer.js`) — searches grid sizes around the
-  100% baseline and picks the smallest bead output whose fidelity (mean +
-  90th-percentile ΔE2000 vs a full-fidelity reference pattern) stays inside
-  your quality tolerance. One slider: Smallest ↔ Best.
+- **Quality-sized output** (`js/optimizer.js`) — the Quality target slider maps
+  directly to a share of the 100% baseline grid (30% at Smallest → 100% at Best
+  fidelity), so moving it visibly trades bead count for detail.
 - **Compression passes** — k-means++ clustering in CIE Lab, plus merging of
   near-identical bead colors (ΔE < 2) to cut the shopping list invisibly.
 - **Edge-aware H7 outline** — dark cells only snap to H7 black when they sit
@@ -74,7 +72,7 @@ perler_beads_pattern_generator/
     ├── quantizer.js        # Deterministic k-means++ in CIE Lab
     ├── grid-sampling.js    # Despeckle + merge-similar + linear-light grid sampling
     ├── engine.js           # generatePattern() pipeline, edge-aware outline, dithering, rendering
-    ├── optimizer.js        # Quality-guided grid-size search
+    ├── optimizer.js        # Quality target → baseline grid resolution
     ├── editor.js           # Pointer/touch/keyboard pixel editor
     ├── undo.js             # Undo/Redo snapshot stack for overrides
     ├── owned-colors.js     # Owned-code filter + modal grid
@@ -94,8 +92,9 @@ perler_beads_pattern_generator/
 1. **Image** — tap/drop a file. Toggle auto-crop / white-background cutout.
 2. **Crop (optional)** — open the crop tool, drag a box on the thumbnail,
    **Apply Crop** to regenerate from just that region (or **Reset** to undo).
-3. **Size & Optimize** — set scale/width/height manually (± buttons work) or
-   press **Auto-optimize size** after choosing a quality target.
+3. **Size & Optimize** — set scale/width/height manually (± buttons work), or
+   move the **Quality target** slider to trade bead count for detail (30–100%
+   of the baseline) and press **Apply quality size**.
 4. **Colors** — palette range, matching algorithm, clustering, despeckle,
    color merging, and optional gradient dithering. Open **Owned Colors** to
    restrict matching to beads you have.
